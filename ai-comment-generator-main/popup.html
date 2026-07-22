@@ -1,0 +1,407 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AI Reply Generator — Talal Arshad</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+
+  <style>
+    /* ── Reset & Variables ───────────────────────────────────────────────────── */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:            #07070f;
+      --bg-card:       rgba(255,255,255,0.028);
+      --bg-input:      rgba(255,255,255,0.05);
+      --border:        rgba(255,255,255,0.07);
+      --border-hover:  rgba(255,255,255,0.12);
+      --border-focus:  rgba(99,102,241,0.55);
+      --grad:          linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%);
+      --grad-glow:     linear-gradient(135deg, rgba(99,102,241,0.15), rgba(139,92,246,0.09));
+      --text:          #f0f0ff;
+      --text-2:        rgba(255,255,255,0.55);
+      --text-3:        rgba(255,255,255,0.3);
+      --text-4:        rgba(255,255,255,0.18);
+      --green:         #22c55e;
+      --red:           #ef4444;
+      --purple:        #a78bfa;
+      --indigo:        #6366f1;
+      --r-sm:  8px;
+      --r-md:  12px;
+      --r-lg:  16px;
+      --r-xl:  20px;
+      --ease:  cubic-bezier(0.4,0,0.2,1);
+    }
+
+    body {
+      width: 380px;
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Inter', system-ui, sans-serif;
+      font-size: 13px;
+      line-height: 1.5;
+    }
+
+    a { color: #818cf8; text-decoration: none; }
+    a:hover { color: var(--purple); }
+
+    /* ── Header ──────────────────────────────────────────────────────────────── */
+    .header {
+      background: var(--grad-glow);
+      border-bottom: 1px solid var(--border);
+      padding: 18px 20px 16px;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      position: relative;
+      overflow: hidden;
+    }
+    .header::before {
+      content: '';
+      position: absolute;
+      top: -40px; right: -30px;
+      width: 130px; height: 130px;
+      background: radial-gradient(circle, rgba(139,92,246,0.14) 0%, transparent 70%);
+      pointer-events: none;
+    }
+
+    .logo {
+      width: 42px; height: 42px;
+      border-radius: 13px;
+      background: var(--grad);
+      box-shadow: 0 0 0 1px rgba(99,102,241,0.3), 0 8px 24px rgba(99,102,241,0.35);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 14px; font-weight: 800; color: #fff;
+      letter-spacing: -0.5px; flex-shrink: 0; position: relative; z-index: 1;
+    }
+
+    .header-text { position: relative; z-index: 1; }
+    .header-text h1 { font-size: 15px; font-weight: 700; color: #fff; letter-spacing: -0.3px; }
+    .header-text p  { font-size: 11px; color: var(--text-3); margin-top: 2px; }
+
+    .header-badge {
+      margin-left: auto; position: relative; z-index: 1;
+      background: rgba(99,102,241,0.12);
+      border: 1px solid rgba(99,102,241,0.25);
+      border-radius: 20px; padding: 3px 9px;
+      font-size: 10px; font-weight: 600; color: var(--purple); letter-spacing: 0.02em;
+    }
+
+    /* ── Status Bar ──────────────────────────────────────────────────────────── */
+    .status-bar {
+      display: flex; align-items: center; gap: 7px;
+      padding: 9px 20px;
+      background: rgba(255,255,255,0.018);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .status-dot {
+      width: 7px; height: 7px; border-radius: 50%;
+      background: var(--green);
+      box-shadow: 0 0 8px var(--green);
+      flex-shrink: 0;
+      animation: pulse 2.5s ease-in-out infinite;
+    }
+    .status-dot.inactive  { background: var(--red);    box-shadow: 0 0 8px var(--red);    animation: none; }
+    .status-dot.checking  { background: #f59e0b;       box-shadow: 0 0 8px #f59e0b;       animation: pulse 1s ease-in-out infinite; }
+
+    @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.5; } }
+
+    .status-text { font-size: 11px; color: var(--text-3); font-weight: 500; }
+
+    /* ── Content ─────────────────────────────────────────────────────────────── */
+    .content {
+      padding: 16px 16px 12px;
+      display: flex; flex-direction: column; gap: 11px;
+    }
+
+    /* ── Cards ───────────────────────────────────────────────────────────────── */
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--r-lg);
+      padding: 14px 16px;
+      transition: border-color 0.2s var(--ease);
+      animation: slide-in 0.22s var(--ease) both;
+    }
+    .card:hover { border-color: var(--border-hover); }
+    .card:nth-child(1) { animation-delay: 0.00s; }
+    .card:nth-child(2) { animation-delay: 0.05s; }
+    .card:nth-child(3) { animation-delay: 0.10s; }
+
+    @keyframes slide-in {
+      from { opacity: 0; transform: translateY(7px); }
+      to   { opacity: 1; transform: translateY(0);   }
+    }
+
+    .card-label {
+      font-size: 10px; font-weight: 700;
+      text-transform: uppercase; letter-spacing: 0.09em;
+      color: var(--text-4); margin-bottom: 12px;
+      display: flex; align-items: center; gap: 6px;
+    }
+    .card-label::before {
+      content: ''; display: block;
+      width: 3px; height: 10px;
+      background: var(--grad); border-radius: 2px;
+    }
+
+    /* ── Fields ──────────────────────────────────────────────────────────────── */
+    .field { display: flex; flex-direction: column; gap: 6px; margin-bottom: 10px; }
+    .field:last-child { margin-bottom: 0; }
+    .field-label { font-size: 11px; font-weight: 500; color: var(--text-2); }
+    .field-hint  { font-size: 11px; line-height: 1.55; color: var(--text-3); }
+
+    /* ── Inputs ──────────────────────────────────────────────────────────────── */
+    .input {
+      width: 100%;
+      background: var(--bg-input);
+      border: 1px solid rgba(255,255,255,0.09);
+      border-radius: var(--r-md);
+      color: var(--text);
+      font-size: 12px; font-family: inherit;
+      padding: 9px 12px; outline: none;
+      transition: border-color 0.2s var(--ease), box-shadow 0.2s var(--ease), background 0.2s var(--ease);
+    }
+    .input:focus {
+      border-color: var(--border-focus);
+      box-shadow: 0 0 0 3px rgba(99,102,241,0.1);
+      background: rgba(255,255,255,0.065);
+    }
+
+    .input-wrapper { position: relative; }
+    .toggle-visibility {
+      position: absolute; right: 10px; top: 50%; transform: translateY(-50%);
+      background: none; border: none; color: var(--text-3); cursor: pointer;
+      font-size: 10.5px; font-weight: 600; font-family: inherit;
+      padding: 2px 4px; border-radius: 4px;
+      transition: color 0.15s;
+    }
+    .toggle-visibility:hover { color: var(--purple); }
+
+    .mono { font-family: 'JetBrains Mono', monospace; font-size: 11.5px; }
+
+    /* ── Test Connection Row ─────────────────────────────────────────────────── */
+    .test-row {
+      display: flex; align-items: center; gap: 8px; margin-top: 12px;
+    }
+    .test-row .field-hint { flex: 1; margin: 0; }
+
+    /* ── Model Pills (quick-select) ──────────────────────────────────────────── */
+    .model-pills {
+      display: flex; gap: 5px; flex-wrap: wrap; margin-top: 6px;
+    }
+    .model-pill {
+      padding: 4px 10px; border-radius: 16px;
+      border: 1px solid rgba(255,255,255,0.09);
+      background: transparent; color: var(--text-3);
+      font-size: 11px; font-weight: 500; cursor: pointer;
+      font-family: 'JetBrains Mono', monospace;
+      transition: all 0.15s ease;
+    }
+    .model-pill:hover {
+      border-color: rgba(139,92,246,0.35);
+      color: rgba(255,255,255,0.75);
+      background: rgba(99,102,241,0.06);
+    }
+    .model-pill.active {
+      background: linear-gradient(135deg, rgba(99,102,241,0.25), rgba(139,92,246,0.18));
+      border-color: rgba(139,92,246,0.55);
+      color: #c4b5fd; font-weight: 600;
+    }
+
+    /* ── Buttons ─────────────────────────────────────────────────────────────── */
+    .btn {
+      border: none; border-radius: var(--r-md);
+      font-family: inherit; cursor: pointer; font-weight: 600;
+      transition: all 0.2s var(--ease);
+    }
+    .btn:active { transform: scale(0.97); }
+
+    .btn-primary {
+      width: 100%; padding: 12px;
+      background: var(--grad); color: #fff;
+      font-size: 13px; letter-spacing: 0.01em;
+      border-radius: var(--r-lg);
+      box-shadow: 0 4px 16px rgba(99,102,241,0.28);
+      position: relative; overflow: hidden;
+    }
+    .btn-primary::after {
+      content: ''; position: absolute; inset: 0;
+      background: linear-gradient(to bottom, rgba(255,255,255,0.08), transparent);
+      pointer-events: none;
+    }
+    .btn-primary:hover { transform: translateY(-1px); box-shadow: 0 8px 24px rgba(99,102,241,0.4); }
+
+    .btn-outline {
+      padding: 8px 14px; font-size: 11.5px;
+      background: transparent;
+      border: 1px solid rgba(99,102,241,0.35);
+      color: var(--purple); border-radius: var(--r-md);
+      white-space: nowrap;
+    }
+    .btn-outline:hover {
+      background: rgba(99,102,241,0.1);
+      border-color: rgba(99,102,241,0.6);
+      transform: translateY(-1px);
+    }
+    .btn-outline:disabled { opacity: 0.45; cursor: not-allowed; transform: none; }
+
+    /* Spinner inside test button */
+    .btn-outline.loading { pointer-events: none; }
+    .btn-outline.loading::before {
+      content: '';
+      display: inline-block;
+      width: 10px; height: 10px;
+      border: 2px solid rgba(167,139,250,0.3);
+      border-top-color: var(--purple);
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+      margin-right: 6px;
+      vertical-align: middle;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ── Feedback ────────────────────────────────────────────────────────────── */
+    .feedback {
+      font-size: 11.5px; padding: 9px 13px;
+      border-radius: var(--r-md); line-height: 1.5;
+      display: flex; align-items: center; gap: 7px;
+    }
+    .feedback::before { font-size: 13px; flex-shrink: 0; }
+    .feedback.success { background: rgba(34,197,94,0.09); color: #86efac; border: 1px solid rgba(34,197,94,0.2); }
+    .feedback.success::before { content: '✓'; }
+    .feedback.error   { background: rgba(239,68,68,0.09); color: #fca5a5; border: 1px solid rgba(239,68,68,0.2); }
+    .feedback.error::before   { content: '⚠'; }
+    .feedback.hidden  { display: none; }
+
+    /* ── How It Works ────────────────────────────────────────────────────────── */
+    .steps { display: flex; flex-direction: column; gap: 8px; }
+    .step  { display: flex; align-items: flex-start; gap: 10px; }
+    .step-num {
+      width: 18px; height: 18px; border-radius: 50%;
+      background: rgba(99,102,241,0.15);
+      border: 1px solid rgba(99,102,241,0.3);
+      color: var(--purple); font-size: 10px; font-weight: 700;
+      display: flex; align-items: center; justify-content: center;
+      flex-shrink: 0; margin-top: 1px;
+    }
+    .step-text { font-size: 11.5px; color: var(--text-3); line-height: 1.5; }
+
+    /* ── Footer ──────────────────────────────────────────────────────────────── */
+    .footer {
+      padding: 11px 20px;
+      border-top: 1px solid var(--border);
+      display: flex; justify-content: space-between; align-items: center;
+    }
+    .footer-version { font-size: 10px; color: var(--text-4); font-weight: 500; font-family: 'JetBrains Mono', monospace; }
+    .footer-note    { font-size: 10px; color: var(--text-4); }
+  </style>
+</head>
+
+<body>
+
+  <!-- Header -->
+  <div class="header">
+    <div class="logo">TA</div>
+    <div class="header-text">
+      <h1>Talal Arshad</h1>
+      <p>Chrome Extension Developer</p>
+    </div>
+    <div class="header-badge">Groq API</div>
+  </div>
+
+  <!-- Status -->
+  <div class="status-bar">
+    <div class="status-dot inactive" id="statusDot"></div>
+    <span class="status-text" id="statusText">Checking configuration…</span>
+  </div>
+
+  <!-- Content -->
+  <div class="content">
+
+    <!-- Groq API Configuration -->
+    <div class="card">
+      <div class="card-label">Groq API Configuration</div>
+
+      <div class="field">
+        <label class="field-label" for="apiKeyInput">Groq API Key</label>
+        <div class="input-wrapper">
+          <input
+            id="apiKeyInput"
+            class="input mono"
+            type="password"
+            placeholder="gsk_…"
+            autocomplete="off"
+            spellcheck="false"
+          />
+          <button id="toggleVis" class="toggle-visibility" type="button">Show</button>
+        </div>
+      </div>
+
+      <div class="field">
+        <label class="field-label" for="modelInput">Model Name</label>
+        <input
+          id="modelInput"
+          class="input mono"
+          type="text"
+          placeholder="llama-3.3-70b-versatile"
+          autocomplete="off"
+          spellcheck="false"
+        />
+        <!-- Quick-select Groq models -->
+        <div class="model-pills" id="modelPills">
+          <button class="model-pill active" type="button" data-model="llama-3.3-70b-versatile">llama-3.3-70b</button>
+          <button class="model-pill" type="button" data-model="llama-3.1-8b-instant">llama-3.1-8b</button>
+          <button class="model-pill" type="button" data-model="mixtral-8x7b-32768">mixtral-8x7b</button>
+          <button class="model-pill" type="button" data-model="gemma2-9b-it">gemma2-9b</button>
+        </div>
+      </div>
+
+      <!-- Test connection row -->
+      <div class="test-row">
+        <p class="field-hint" id="testStatus">Enter your Groq API key and save to get started.</p>
+        <button id="testBtn" class="btn btn-outline" type="button">Test</button>
+      </div>
+    </div>
+
+    <!-- Save Button -->
+    <button class="btn btn-primary" id="saveBtn" type="button">Save Settings</button>
+
+    <!-- Feedback -->
+    <div id="feedback" class="feedback hidden"></div>
+
+    <!-- How It Works -->
+    <div class="card">
+      <div class="card-label">How It Works</div>
+      <div class="steps">
+        <div class="step">
+          <div class="step-num">1</div>
+          <div class="step-text">Configure your Groq API key above and save.</div>
+        </div>
+        <div class="step">
+          <div class="step-num">2</div>
+          <div class="step-text">Browse LinkedIn, X (Twitter), or Reddit normally.</div>
+        </div>
+        <div class="step">
+          <div class="step-num">3</div>
+          <div class="step-text">Click <strong style="color:var(--purple)">✦ AI Reply</strong> on any post → choose tone, length, intent → generate &amp; insert.</div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- Footer -->
+  <div class="footer">
+    <span class="footer-version">v2.2.0</span>
+    <span class="footer-note">Always review before posting</span>
+  </div>
+
+  <script src="popup.js"></script>
+</body>
+</html>
